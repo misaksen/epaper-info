@@ -1,0 +1,7 @@
+#pragma once
+
+static constexpr char WIFI_SSID[] = "wifi";
+static constexpr char WIFI_PASSWORD[] = "password";
+static constexpr char COMMUTE_FROM_ADDRESS[] = "Example Street 1, 1234 City";
+static constexpr char COMMUTE_TO_ADDRESS[] = "Example Office Road 2, 5678 City";
+static constexpr char LOCAL_TRAIN_STATION[] = "Example Station";
