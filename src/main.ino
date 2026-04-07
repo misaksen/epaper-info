@@ -1,19 +1,3 @@
-/**
- * @copyright Copyright (c) 2024  Shenzhen Xin Yuan Electronic Technology Co., Ltd
- * @date      2024-04-05
- * @note      Arduino Setting
- *            Tools ->
- *                  Board:"ESP32S3 Dev Module"
- *                  USB CDC On Boot:"Enable"
- *                  USB DFU On Boot:"Disable"
- *                  Flash Size : "16MB(128Mb)"
- *                  Flash Mode"QIO 80MHz
- *                  Partition Scheme:"16M Flash(3M APP/9.9MB FATFS)"
- *                  PSRAM:"OPI PSRAM"
- *                  Upload Mode:"UART0/Hardware CDC"
- *                  USB Mode:"Hardware CDC and JTAG"
- *
- */
 
 #ifndef BOARD_HAS_PSRAM
 #error "Please enable PSRAM, Arduino IDE -> tools -> PSRAM -> OPI !!!"
@@ -26,9 +10,6 @@
 #include <FS.h>
 #include <SPI.h>
 #include <SD.h>
-#include "Button2.h" //Arduino IDE -> Library manager -> Install Button2
-#include <Wire.h>
-#include <TouchDrvGT911.hpp> //Arduino IDE -> Library manager -> Install SensorLib v0.19
 #include <SensorPCF8563.hpp>
 #include <WiFi.h>
 #include <esp_sntp.h>
