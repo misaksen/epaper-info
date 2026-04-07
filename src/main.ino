@@ -81,6 +81,7 @@ constexpr int32_t MAX_SUPPLIER_TARIFFS = 16;
 constexpr int32_t MAX_TARIFF_HOURS = 24;
 constexpr int32_t MAX_TRAIN_DEPARTURES = 6;
 constexpr float FIXED_PRICE_PER_HOUR = 0.1837f;
+constexpr float EUR_TO_DKK = 7.46f;
 constexpr uint32_t COMMUTE_API_MIN_INTERVAL_MS = 10UL * 60UL * 1000UL;
 constexpr int32_t UPDATE_CARD_WIDTH = 260;
 constexpr int32_t COMMUTE_CARD_X = SCREEN_MARGIN + UPDATE_CARD_WIDTH + CARD_GAP;
@@ -754,6 +755,8 @@ static int buildPowerRows(const struct tm &timeinfo, PowerPriceRow *rows)
     strftime(start_param, sizeof(start_param), "%Y-%m-%dT%H:00", &start_time);
     strftime(end_param, sizeof(end_param), "%Y-%m-%dT%H:%M", &end_time);
 
+    Serial.printf("Fetching day-ahead prices from %s to %s\n", start_param, end_param);
+
     String url = "https://api.energidataservice.dk/dataset/DayAheadPrices?filter=%7B%22PriceArea%22:[%22DK2%22]%7D&start=";
     url += start_param;
     url += "&end=";
@@ -779,6 +782,7 @@ static int buildPowerRows(const struct tm &timeinfo, PowerPriceRow *rows)
     JsonObject record_filter = filter["records"].to<JsonArray>().add<JsonObject>();
     record_filter["TimeDK"] = true;
     record_filter["DayAheadPriceDKK"] = true;
+    record_filter["DayAheadPriceEUR"] = true;
 
     WiFiClient *stream = http.getStreamPtr();
     stream->setTimeout(20000);
@@ -820,6 +824,10 @@ static int buildPowerRows(const struct tm &timeinfo, PowerPriceRow *rows)
         return 0;
     }
 
+    int record_count = 0;
+    for (JsonVariant r : records) record_count++;
+    Serial.printf("Day-ahead prices: received %d records\n", record_count);
+
     char current_hour_key[14] = {0};
     float hour_sum = 0.0f;
     int hour_samples = 0;
@@ -845,7 +853,11 @@ static int buildPowerRows(const struct tm &timeinfo, PowerPriceRow *rows)
             }
 
             snprintf(rows[row_count].hour_label, sizeof(rows[row_count].hour_label), "%c%c:00", current_hour_key[11], current_hour_key[12]);
-            rows[row_count].price = hour_sum / hour_samples + buildRadiusTariffForDateTime(current_hour_key) + FIXED_PRICE_PER_HOUR;
+            float day_ahead_avg = hour_sum / hour_samples;
+            float radius_tariff = buildRadiusTariffForDateTime(current_hour_key);
+            rows[row_count].price = day_ahead_avg + radius_tariff + FIXED_PRICE_PER_HOUR;
+            Serial.printf("Hour %s: day_ahead=%.4f, radius=%.4f, fixed=%.4f -> total=%.4f\n",
+                          rows[row_count].hour_label, day_ahead_avg, radius_tariff, FIXED_PRICE_PER_HOUR, rows[row_count].price);
             row_count++;
             hour_sum = 0.0f;
             hour_samples = 0;
@@ -856,7 +868,16 @@ static int buildPowerRows(const struct tm &timeinfo, PowerPriceRow *rows)
             memcpy(current_hour_key, hour_key, sizeof(current_hour_key));
         }
 
-        float day_ahead_price = (record["DayAheadPriceDKK"] | 0.0f) / 1000 * 1.25f;
+        float raw_day_ahead;
+        if (record["DayAheadPriceDKK"].isNull()) {
+            float raw_eur = record["DayAheadPriceEUR"] | 0.0f;
+            raw_day_ahead = raw_eur * EUR_TO_DKK;
+            Serial.printf("  [%s] DayAheadPriceEUR=%.2f -> DKK=%.2f\n", time_dk, raw_eur, raw_day_ahead);
+        } else {
+            raw_day_ahead = record["DayAheadPriceDKK"] | 0.0f;
+            Serial.printf("  [%s] DayAheadPriceDKK=%.2f\n", time_dk, raw_day_ahead);
+        }
+        float day_ahead_price = raw_day_ahead / 1000 * 1.25f;
         hour_sum += day_ahead_price;
         hour_samples++;
     }
@@ -864,7 +885,11 @@ static int buildPowerRows(const struct tm &timeinfo, PowerPriceRow *rows)
     if (hour_samples > 0 && row_count < MAX_TABLE_ROWS)
     {
         snprintf(rows[row_count].hour_label, sizeof(rows[row_count].hour_label), "%c%c:00", current_hour_key[11], current_hour_key[12]);
-        rows[row_count].price = hour_sum / hour_samples + buildRadiusTariffForDateTime(current_hour_key) + FIXED_PRICE_PER_HOUR;
+        float day_ahead_avg = hour_sum / hour_samples;
+        float radius_tariff = buildRadiusTariffForDateTime(current_hour_key);
+        rows[row_count].price = day_ahead_avg + radius_tariff + FIXED_PRICE_PER_HOUR;
+        Serial.printf("Hour %s: day_ahead=%.4f, radius=%.4f, fixed=%.4f -> total=%.4f\n",
+                      rows[row_count].hour_label, day_ahead_avg, radius_tariff, FIXED_PRICE_PER_HOUR, rows[row_count].price);
         row_count++;
     }
 
