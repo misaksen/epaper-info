@@ -15,8 +15,6 @@
  *
  */
 
-// Maps api key = AIzaSyDr9xhAQbo8VajbJnsq1bzO5fbNwscE1CM
-
 #ifndef BOARD_HAS_PSRAM
 #error "Please enable PSRAM, Arduino IDE -> tools -> PSRAM -> OPI !!!"
 #endif
@@ -648,6 +646,7 @@ static int buildCommuteMinutes()
     
     if (last_commute_api_call_ms != 0 && millis() - last_commute_api_call_ms < COMMUTE_API_MIN_INTERVAL_MS)
     {
+        Serial.println("Skipping commute API call: minimum interval not elapsed.");
         return last_commute_api_minutes;
     }
 
@@ -656,10 +655,13 @@ static int buildCommuteMinutes()
     HTTPClient http;
     http.begin("https://routes.googleapis.com/directions/v2:computeRoutes");
     http.addHeader("Content-Type", "application/json");
-    http.addHeader("X-Goog-Api-Key", "AIzaSyDr9xhAQbo8VajbJnsq1bzO5fbNwscE1CM");
+    http.addHeader("X-Goog-Api-Key", GOOGLE_MAPS_API_KEY);
     http.addHeader("X-Goog-FieldMask", "routes.duration");
-    String requestBody = String("{ \"origin\":{ \"address\": \"") + COMMUTE_FROM_ADDRESS +
-                         "\" }, \"destination\":{ \"address\": \"" + COMMUTE_TO_ADDRESS + "\"}}";
+    String requestBody = String("{ \"origin\":{ \"address\": \"") +
+                         COMMUTE_FROM_ADDRESS +
+                         "\" }, \"destination\":{ \"address\": \"" +
+                         COMMUTE_TO_ADDRESS +
+                         "\"}, \"routingPreference\": \"TRAFFIC_AWARE\", \"travelMode\": \"DRIVE\"}";
     int httpCode = http.POST(requestBody);
     if (httpCode != HTTP_CODE_OK)
     {
